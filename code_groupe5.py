@@ -1,53 +1,68 @@
-import random, turtle, time, math, pygame # Importation de la bibliothèque pour les fonctions aléatoires, pour les tortues, pour le temps, pour les fonctions mathématiques et le son
+"""code_groupe5.py — Simulation de survie de tortues avec turtle.
 
-# Fonction pour faire avancer une tortue avec une certaine vitesse
+Rôle    : fait évoluer des tortues sur une carte océanique (déplacement,
+          rebonds, chasse/fuite, prédation entre tortues, consommation de
+          nourriture) jusqu'à ce qu'il n'en reste plus qu'une, déclarée
+          gagnante.
+Entrée  : aucune ; les paramètres de la partie sont définis dans le bloc
+          __main__ (dimensions de fenêtre, nombre de tortues et de
+          nourriture).
+Sortie  : fenêtre graphique turtle affichant la simulation puis l'écran
+          de victoire.
+Note    : pygame est importé mais n'est pas utilisé (aucun son n'est joué).
+"""
+
+import random, turtle, time, math, pygame
+
+# === 1. Géométrie et échelle ===
+
 def move(tortue, pas, speed):
-    rayon = turtle_to_radius(tortue) # Conversion de la taille de la tortue en rayon
-    
-    # Vitesse de déplacement en fonction de la taille de la tortue
+    """Avance une tortue d'un pas dont la vitesse dépend de sa taille."""
+    rayon = turtle_to_radius(tortue)
+
+    # vitesse réduite avec la taille : évite que les grandes tortues dominent aussi en rapidité
     if 0 < rayon < 10:
         vitesse = speed
     elif 10 <= rayon < 20:
         vitesse = speed - 1
     else:
         vitesse = speed - 2
-    
-    # Déplacer la tortue en fonction de la vitesse réelle calculée
+
     tortue.forward(pas*vitesse/speed)
 
-# Fonction pour calculer la distance entre deux tortues
 def distance(tortue1, tortue2):
-        x1, y1 = tortue1.pos() # Obtention de la position de la première tortue
-        x2, y2 = tortue2.pos() # Obtention de la position de la deuxième tortue
-        return math.sqrt((x2-x1)**2 + (y2-y1)**2) # Calcul de la distance entre les deux positions
+        """Calcule la distance euclidienne entre deux tortues."""
+        x1, y1 = tortue1.pos()
+        x2, y2 = tortue2.pos()
+        return math.sqrt((x2-x1)**2 + (y2-y1)**2)
 
-# Fonction pour renvoyer le rayon de la tortue en pixels
 def turtle_to_radius(tortue):
-    long_tortue = tortue.shapesize()[0] # récupère uniquement la longueur de la cellule
-    rayon_pixel=20*(long_tortue/2) # obtention du rayon en pixel
+    """Convertit la taille turtle d'une tortue en rayon, en pixels."""
+    long_tortue = tortue.shapesize()[0] # shapesize()[0] renvoie la longueur de la tortue, en "cellules"
+    rayon_pixel=20*(long_tortue/2) # 20px : taille de base de la forme 'turtle'
     return rayon_pixel
 
 
-# Fonction pour convertir une taille en pixels, avec l'échelle
 def size_to_scale(nb_pixels):
-    taille=nb_pixels/20 # obtention de la taille avec echelle
+    """Convertit une taille en pixels en facteur d'échelle turtle."""
+    taille=nb_pixels/20
     return taille
 
-# Fonction pour faire rebondir les tortues lorsqu'elles touchent les bords de l'écran
 def bounce(tortue, width, height):
-    x, y = tortue.pos() # Récupère la position actuelle de la tortue
-    rayon = turtle_to_radius(tortue) # Calcul du rayon de la tortue
-    angle_actuel=tortue.heading() # Récupère l'angle actuel de la tortue
-    
-    # condition sur x, changement d'angle en cas de collision avec les bords verticaux
+    """Fait rebondir une tortue sur les bords de la fenêtre de jeu."""
+    x, y = tortue.pos()
+    rayon = turtle_to_radius(tortue)
+    angle_actuel=tortue.heading()
+
+    # rebond sur un bord vertical : symétrie de l'angle par rapport à l'axe vertical
     if x >= width/2-rayon:
         tortue.setx(width/2-rayon)
         tortue.setheading(180-angle_actuel)
     elif x <= -width/2+rayon:
         tortue.setx(-width/2+rayon)
         tortue.setheading(180-angle_actuel)
-    
-    # condition sur y, changement d'angle en cas de collision avec les bords horizontaux
+
+    # rebond sur un bord horizontal : symétrie de l'angle par rapport à l'axe horizontal
     if y >= height/2-rayon:
         tortue.sety(height/2-rayon)
         tortue.setheading(-angle_actuel)
@@ -55,169 +70,174 @@ def bounce(tortue, width, height):
         tortue.sety(-height/2+rayon)
         tortue.setheading(-angle_actuel)
 
-# Fonction pour gérer les collisions et la 'loi du plus fort' entre les tortues
+# === 2. Comportements des tortues ===
+
 def eat(tortue, tortues):
-    suppr_tort=[] # Liste pour stocker les tortues à supprimer
-    for autre_tort in tortues:
-        if autre_tort != tortue: # Vérification que les deux tortues soient différentes
-            dist=distance(tortue, autre_tort) # Appel de la fonction distance pour la calculer entre deux tortues
-            if dist<=turtle_to_radius(tortue) + turtle_to_radius(autre_tort): # Vérification de la collision
-                taille1 = tortue.shapesize()[0] # Taille de la première tortue
-                taille2 = autre_tort.shapesize()[0] # Taille de la deuxième tortue
-                if taille1>taille2:
-                    new_taille = taille1+taille2*0.1 # Augmentation de la taille de la tortue gagnante
-                    tortue.shapesize(size_to_scale(new_taille*20))
-                    autre_tort.hideturtle() # Masquer l'autre tortue
-                    suppr_tort.append(autre_tort) # Ajouter l'autre tortue à la liste des tortues à supprimer
-                else:
-                    new_taille = taille1*0.1+taille2 # Augmentation de la taille de la tortue gagnante
-                    autre_tort.shapesize(size_to_scale(new_taille*20))
-                    tortue.hideturtle() # Masquer la première tortue
-                    suppr_tort.append(tortue) # Ajouter la première tortue à la liste des tortues à supprimer
-                break # Si une tortue est mangée, la boucle s'arrête
-    for tortu in suppr_tort: # Boucle pour supprimer les tortues de la liste
-        if tortu in tortues: # Vérification que la tortue y est toujours
-            tortues.remove(tortu) # Suppression de la tortue
-
-# Fonction pour gérer les tortues qui mangent les boules de nourriture
-def eat_food(tortues, foods):
-    for tortue in tortues:
-        for food in foods:
-            dist=distance(tortue, food) # Appel de la fonction distance pour la calculer entre une tortue et une nourriture
-            if dist <= turtle_to_radius(tortue): #Vérification que la tortue atteint la nourriture
-                food.hideturtle() # Masquer la nourriture
-                foods.remove(food) # Supprimer la nourriture de la liste
-                taille_tortue = tortue.shapesize()[0] # Taille de la tortue
-                taille_food = size_to_scale(8) # Taille de la nourriture
-                new_taille = taille_tortue + taille_food*0.3 # Augmentation de la taille de la tortue
-                tortue.shapesize(size_to_scale(new_taille*20))
-
-# Fonction pour les comportements de chasse et de fuite entre les tortues
-def chasse_fuite(tortue, tortues):
+    """Fait manger la plus petite tortue lors d'une collision entre deux tortues."""
+    suppr_tort=[]
     for autre_tort in tortues:
         if autre_tort != tortue:
-            dist=distance(tortue, autre_tort) # Appel de la fonction distance pour calculer la distance entre deux tortues
-            rayon_tortue=turtle_to_radius(tortue) # Rayon de la tortue actuelle
+            dist=distance(tortue, autre_tort)
+            if dist<=turtle_to_radius(tortue) + turtle_to_radius(autre_tort):
+                taille1 = tortue.shapesize()[0]
+                taille2 = autre_tort.shapesize()[0]
+                if taille1>taille2:
+                    new_taille = taille1+taille2*0.1 # la proie ne transmet que 10% de sa taille à la gagnante
+                    tortue.shapesize(size_to_scale(new_taille*20))
+                    autre_tort.hideturtle()
+                    suppr_tort.append(autre_tort)
+                else:
+                    new_taille = taille1*0.1+taille2
+                    autre_tort.shapesize(size_to_scale(new_taille*20))
+                    tortue.hideturtle()
+                    suppr_tort.append(tortue)
+                break # une seule prédation par appel : la liste `tortues` ne doit pas être modifiée plus avant pendant qu'on l'itère
+    for tortu in suppr_tort:
+        if tortu in tortues: # la tortue a pu déjà être retirée par un appel eat() précédent dans la même boucle
+            tortues.remove(tortu)
+
+def eat_food(tortues, foods):
+    """Fait grandir les tortues qui atteignent une boule de nourriture."""
+    for tortue in tortues:
+        for food in foods:
+            dist=distance(tortue, food)
+            if dist <= turtle_to_radius(tortue):
+                food.hideturtle()
+                foods.remove(food)
+                taille_tortue = tortue.shapesize()[0]
+                taille_food = size_to_scale(8)
+                new_taille = taille_tortue + taille_food*0.3 # une nourriture ne fait grandir la tortue que de 30% de sa propre taille
+                tortue.shapesize(size_to_scale(new_taille*20))
+
+def chasse_fuite(tortue, tortues):
+    """Fait chasser ou fuir une tortue selon la taille des tortues à proximité."""
+    for autre_tort in tortues:
+        if autre_tort != tortue:
+            dist=distance(tortue, autre_tort)
+            rayon_tortue=turtle_to_radius(tortue)
             if dist < rayon_tortue*3:
-                taille_tortue=tortue.shapesize()[0] # Taille de la tortue actuelle
-                taille_autre_tort=autre_tort.shapesize()[0] # Taille de l'autre tortue
-                if taille_tortue > taille_autre_tort: # La tortue actuelle est plus grande, donc elle chasse l'autre tortue
+                taille_tortue=tortue.shapesize()[0]
+                taille_autre_tort=autre_tort.shapesize()[0]
+                if taille_tortue > taille_autre_tort:
                     tortue.setheading(tortue.towards(autre_tort.pos()))
-                    move(tortue, 6, 6)  # Déplace la tortue actuelle vers l'autre tortue
-                else: # La tortue actuelle est plus petite, donc elle fuit l'autre tortue
-                    tortue.setheading(tortue.towards(autre_tort.pos()) + 180)  # Fuir dans la direction opposée
-                    move(tortue, 6, 6)  # Déplace la tortue actuelle loin de l'autre tortue
+                    move(tortue, 6, 6)
+                else:
+                    tortue.setheading(tortue.towards(autre_tort.pos()) + 180)  # fuite : cap vers la proie + 180° = direction opposée
+                    move(tortue, 6, 6)
 
 
-# Fonction pour afficher le message de fin de jeu
+# === 3. Fin de partie et lancement ===
+
 def message_fin(couleur_gagnant, contour_gagnant):
-    # Création de la fenêtre pour afficher le message de fin
-    window = turtle.Screen() # Créer l'écran
-    window.clear() # Netoyer l'écran
-    window.bgcolor("white") # Écran blanc
+    """Affiche l'écran de fin de partie avec la tortue gagnante.
 
-    # Création de la tortue gagnante
+    Args:
+        couleur_gagnant: Couleur de remplissage de la tortue gagnante.
+        contour_gagnant: Couleur de contour de la tortue gagnante.
+    """
+    window = turtle.Screen()
+    window.clear()
+    window.bgcolor("white")
+
     victoire = turtle.Turtle()
-    victoire.penup()  # Empêche la tortue de dessiner lorsqu'elle se déplace
-    victoire.shape('turtle')  # Forme de la tortue
-    victoire.fillcolor(couleur_gagnant)  # Couleur de remplissage de la tortue gagnante
-    victoire.pencolor(contour_gagnant)  # Couleur du contour de la tortue gagnante
-    victoire.shapesize(10)  # Ajuster la taille de la tortue gagnante
-    victoire.goto(0, -50)  # Position de la tortue gagnante au centre de l'écran de fin
-    
+    victoire.penup()
+    victoire.shape('turtle')
+    victoire.fillcolor(couleur_gagnant)
+    victoire.pencolor(contour_gagnant)
+    victoire.shapesize(10)
+    victoire.goto(0, -50)
 
-    # Affichage du message de fin pour le gagnant
+
     message = turtle.Turtle()
-    message.penup()  # Empêche la tortue de dessiner lorsqu'elle se déplace
+    message.penup()
     message.goto(0, 75)
     message.write(f"La tortue gagnante du jeu est : {couleur_gagnant}", align="center", font=("Arial", 25, "bold"))
 
 
-    # Maintient la fenêtre de fin ouverte
+    # mainloop() bloque et maintient la fenêtre de fin ouverte
     turtle.mainloop()
 
 
-# Fonction pour créer le jeu et les tortues
 def main(width, height, n, w):
-    # Configuration de la fenêtre du jeu
-    window = turtle.Screen() # Création de la fenêtre de jeu
-    window.title("Projet A1 2024") # Titre de la fenêtre
-    window.setup(width=width, height=height) # Configuration de la taille de la fenêtre
-    window.tracer(0) # Animation désactivée
-    
-    window.bgpic("ocean_2.png") # Ajout d'un image de fond
+    """Configure la fenêtre de jeu, crée les tortues et la nourriture, puis lance la boucle de jeu.
+
+    Args:
+        width: Largeur de la fenêtre de jeu, en pixels.
+        height: Hauteur de la fenêtre de jeu, en pixels.
+        n: Nombre de tortues à créer au début de la partie.
+        w: Nombre de boules de nourriture à créer au début de la partie.
+    """
+    window = turtle.Screen()
+    window.title("Projet A1 2024")
+    window.setup(width=width, height=height)
+    window.tracer(0) # animation automatique désactivée : le rafraîchissement se fait via update() dans la boucle principale
+
+    window.bgpic("ocean_2.png")
     window.update()
 
 
-    couleurs=["red","green","yellow","purple","orange","cyan","blue","pink","aliceblue","antiquewhite","aqua","aquamarine","azure","bisque","blue","blueviolet","brown","burlywood","cadetblue","chartreuse","chocolate","coral","cornflowerblue","cornsilk","crimson","cyan","darkblue","darkcyan","darkgoldenrod","darkgreen","darkkhaki","darkmagenta","darkolivegreen","darkorange"] # Liste des couleurs possibles
+    couleurs=["red","green","yellow","purple","orange","cyan","blue","pink","aliceblue","antiquewhite","aqua","aquamarine","azure","bisque","blue","blueviolet","brown","burlywood","cadetblue","chartreuse","chocolate","coral","cornflowerblue","cornsilk","crimson","cyan","darkblue","darkcyan","darkgoldenrod","darkgreen","darkkhaki","darkmagenta","darkolivegreen","darkorange"]
 
-    tortues=[] # liste qui recupère les tortues créées
+    tortues=[]
 
-    for _ in range(n): # Boucle pour créer 'n' tortues
-        tortue = turtle.Turtle() # Création d'une nouvelle tortue
+    for _ in range(n):
+        tortue = turtle.Turtle()
 
-        # affichage de la tortue
         c1=random.choice(couleurs)
         c2=random.choice(couleurs)
-        tortue.shape('turtle') # Définir la forme de la tortue
-        tortue.pencolor(c1) # Définir la couleur de bordure
-        tortue.fillcolor(c2) # Définir la couleur de remplissage
-        tortue.up() # Pas de tracer des mouvements des tortues
+        tortue.shape('turtle')
+        tortue.pencolor(c1)
+        tortue.fillcolor(c2)
+        tortue.up() # empêche de laisser une trace lors des déplacements
 
-        # position aléatoire
         x = random.randint(-width//2+50,width//2-50)
         y = random.randint(-height//2+50,height//2-50)
         tortue.goto(x, y)  
 
-        # angle aléatoire
         angle = random.randint(0, 360)
         tortue.setheading(angle)
 
-        # taille alétoire
-        tortue.turtlesize(size_to_scale(random.randint(20, 40))) # la taille de la tortue est déterminée de manière aléatoire
-        radius = turtle_to_radius(tortue) # récupére la taille en pixels
-        print(f"La taille du rayon est: {radius} pixels") # renvoi la taille en pixels
+        tortue.turtlesize(size_to_scale(random.randint(20, 40)))
+        radius = turtle_to_radius(tortue)
+        print(f"La taille du rayon est: {radius} pixels")
         tortues.append(tortue)
 
-    foods=[] # liste qui recupère la nourriture créée
+    foods=[]
 
-    for _ in range(w): # Boucle pour créer pour 'x' nourriture
-        food = turtle.Turtle() # Création de nourriture
-        # affichage de la tortue
-        food.shape('circle') # Définir la forme de la tortue
-        food.fillcolor('red') # Définir la couleur de remplissage
-        food.up() # Pas de tracer des mouvements des tortues
+    for _ in range(w):
+        food = turtle.Turtle()
+        food.shape('circle')
+        food.fillcolor('red')
+        food.up()
 
-        # position aléatoire
         x = random.randint(-width//2+50,width//2-50)
         y = random.randint(-height//2+50,height//2-50)
         food.goto(x, y)
 
-        # taille prédéfini
-        food.turtlesize(size_to_scale(5)) # la taille de la nourriture est de 10 pixels
-        foods.append(food) # Ajout de la nourriture créée à la liste
+        food.turtlesize(size_to_scale(5))
+        foods.append(food)
 
-    # Boucle principale du jeu
+    # === Boucle principale ===
     while True:
-        window.update() # Rafraîchir l'affichage
-        for tortue in tortues: # Itérer sur une copie de la liste
-            move(tortue, 6,6) # La tortue avance de 6 unités, la vitesse initiale est 6
-            bounce(tortue, width, height) # Calcul de l'angle après rebond
-            tortue.setheading(tortue.heading() + random.randint(-5, 5)) #Ajout d'une variation aléatoire pour donner un effet de tortue qui nage
-            eat(tortue, tortues) # Appel de la fonction eat pour que les tortues se mangent entre-elles
-            eat_food(tortues, foods) # Appel de la fonction eat_food pour que les tortues se nourissent
-            chasse_fuite(tortue, tortues) # Appel de la fonction chasse_fuite pour adapter le comportement
-        time.sleep(0.05,) # Pause pour contrôler la vitesse de la boucle
+        window.update() # nécessaire car l'animation automatique est désactivée (tracer(0))
+        for tortue in tortues:
+            move(tortue, 6,6)
+            bounce(tortue, width, height)
+            tortue.setheading(tortue.heading() + random.randint(-5, 5)) # variation aléatoire du cap : donne un effet de nage
+            eat(tortue, tortues)
+            eat_food(tortues, foods)
+            chasse_fuite(tortue, tortues)
+        time.sleep(0.05,) # pause pour contrôler la vitesse de la boucle
 
-        if len(tortues) == 1: # Vérification qu'il ne reste qu'une tortue
-            couleur_gagnant = tortues[0].fillcolor() # Associer la couleur de fond de la dernière tortue de la liste à la variable
-            contour_gagnant = tortues[0].pencolor() # Associer la couleur de contour de la dernière tortue de la liste à la variable
-            message_fin(couleur_gagnant, contour_gagnant) # Appel de la fonction pour faire apparaitre le message de fin 
-            tortues[0].hideturtle() # Afficher le message de fin
+        if len(tortues) == 1:
+            couleur_gagnant = tortues[0].fillcolor()
+            contour_gagnant = tortues[0].pencolor()
+            message_fin(couleur_gagnant, contour_gagnant)
+            tortues[0].hideturtle() # masque la dernière tortue restante
 
 # Exécution du programme principal
 if __name__ == "__main__":
-    WIDTH, HEIGHT = 1200, 675 # Dimensions de la fenêtre
+    WIDTH, HEIGHT = 1200, 675
     n = 60 # nombre de tortues au début du jeu
     w = 75 # nombre de nourriture au début du jeu
-    main(WIDTH, HEIGHT, n, w) # Lancer le jeu avec les paramètres définis
+    main(WIDTH, HEIGHT, n, w)
