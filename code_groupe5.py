@@ -1,4 +1,6 @@
-"""code_groupe5.py — Simulation de survie de tortues avec turtle.
+"""
+===========================================================================
+code_groupe5.py -- Simulation de survie de tortues avec turtle.
 
 Rôle    : fait évoluer des tortues sur une carte océanique (déplacement,
           rebonds, chasse/fuite, prédation entre tortues, consommation de
@@ -10,6 +12,7 @@ Entrée  : aucune ; les paramètres de la partie sont définis dans le bloc
 Sortie  : fenêtre graphique turtle affichant la simulation puis l'écran
           de victoire.
 Note    : pygame est importé mais n'est pas utilisé (aucun son n'est joué).
+============================================================================
 """
 
 import random, turtle, time, math, pygame
